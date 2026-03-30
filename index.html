@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Komiks s AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --yellow: #FFD93D;
+    --black: #1a1a1a;
+    --white: #FFFDF4;
+    --red: #FF4D4D;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--yellow);
+    background-image:
+      repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(0,0,0,0.06) 39px, rgba(0,0,0,0.06) 40px),
+      repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(0,0,0,0.06) 39px, rgba(0,0,0,0.06) 40px);
+    font-family: 'Nunito', sans-serif;
+    color: var(--black);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 64px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  header h1 {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(3rem, 9vw, 5.5rem);
+    letter-spacing: 3px;
+    color: var(--black);
+    text-shadow: 4px 4px 0 #fff, 7px 7px 0 var(--black);
+    line-height: 1.1;
+  }
+
+  header p {
+    font-size: 1rem;
+    font-weight: 800;
+    margin-top: 10px;
+    background: var(--black);
+    color: var(--yellow);
+    display: inline-block;
+    padding: 4px 18px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+
+  .card {
+    background: var(--white);
+    border: 3px solid var(--black);
+    border-radius: 12px;
+    box-shadow: 6px 6px 0 var(--black);
+    padding: 26px 30px;
+    width: 100%;
+    max-width: 600px;
+    margin-bottom: 24px;
+  }
+
+  .card h2 {
+    font-family: 'Bangers', cursive;
+    font-size: 1.8rem;
+    letter-spacing: 1.5px;
+    margin-bottom: 14px;
+  }
+
+  /* PROGRESS */
+  .progress-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+
+  .progress-label { font-weight: 900; font-size: 1rem; }
+
+  .progress-fraction {
+    font-family: 'Bangers', cursive;
+    font-size: 1.5rem;
+    letter-spacing: 1px;
+  }
+
+  .progress-track {
+    background: #e0dbc8;
+    border: 2.5px solid var(--black);
+    border-radius: 8px;
+    height: 20px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--black);
+    border-radius: 6px;
+    transition: width 0.55s cubic-bezier(.36,1.56,.64,1);
+  }
+
+  .progress-dots {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .dot {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 2.5px solid var(--black);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    transition: all 0.3s;
+    font-family: 'Bangers', cursive;
+    font-size: 1.2rem;
+    letter-spacing: 0;
+  }
+
+  .dot.done    { background: var(--black); color: var(--yellow); }
+  .dot.current { background: var(--red);   color: #fff; border-color: var(--red); animation: pulse 1.3s ease-in-out infinite; }
+  .dot.empty   { background: #e0dbc8;      color: #aaa; }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%       { transform: scale(1.15); }
+  }
+
+  /* REVEAL */
+  .reveal-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .btn-reveal {
+    font-family: 'Bangers', cursive;
+    font-size: 1.7rem;
+    letter-spacing: 2px;
+    padding: 18px 0;
+    width: 100%;
+    max-width: 380px;
+    background: var(--red);
+    color: #fff;
+    border: 3px solid var(--black);
+    border-radius: 12px;
+    box-shadow: 6px 6px 0 var(--black);
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  .btn-reveal:active {
+    transform: translate(3px, 3px);
+    box-shadow: 3px 3px 0 var(--black);
+  }
+
+  .hint {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #777;
+    text-align: center;
+    line-height: 1.6;
+  }
+
+  /* WORD DISPLAY */
+  .word-display {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .word-display.show { display: flex; }
+
+  .word-label {
+    font-family: 'Bangers', cursive;
+    font-size: 1.1rem;
+    letter-spacing: 2.5px;
+    color: #999;
+  }
+
+  .word-big {
+    font-family: 'Bangers', cursive;
+    font-size: clamp(3.5rem, 12vw, 6rem);
+    letter-spacing: 4px;
+    color: var(--red);
+    text-shadow: 4px 4px 0 var(--black);
+    line-height: 1;
+    animation: popIn 0.45s cubic-bezier(.36,1.56,.64,1) both;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.35) rotate(-8deg); opacity: 0; }
+    to   { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  .word-instruction {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: #333;
+    background: var(--yellow);
+    border: 2px solid var(--black);
+    border-radius: 8px;
+    padding: 12px 20px;
+    max-width: 420px;
+    line-height: 1.65;
+  }
+
+  .btn-confirm {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 900;
+    font-size: 1rem;
+    padding: 12px 30px;
+    background: var(--black);
+    color: var(--yellow);
+    border: 3px solid var(--black);
+    border-radius: 10px;
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.25);
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  .btn-confirm:active {
+    transform: translate(2px,2px);
+    box-shadow: 2px 2px 0 rgba(0,0,0,0.25);
+  }
+
+  /* HISTORY */
+  .history-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #f5f0e0;
+    border: 2px solid #d0c9b0;
+    border-radius: 8px;
+    padding: 10px 16px;
+  }
+
+  .history-item .num {
+    font-family: 'Bangers', cursive;
+    font-size: 1.3rem;
+    color: #bbb;
+    min-width: 28px;
+  }
+
+  .history-item .wrd {
+    font-family: 'Bangers', cursive;
+    font-size: 1.4rem;
+    letter-spacing: 1.5px;
+  }
+
+  /* DONE */
+  .done-banner {
+    display: none;
+    background: var(--black);
+    color: var(--yellow);
+    border: 3px solid var(--black);
+    border-radius: 12px;
+    box-shadow: 6px 6px 0 rgba(0,0,0,0.4);
+    padding: 30px;
+    width: 100%;
+    max-width: 600px;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .done-banner.show { display: block; }
+
+  .done-banner h2 {
+    font-family: 'Bangers', cursive;
+    font-size: 2.8rem;
+    letter-spacing: 3px;
+    margin-bottom: 10px;
+  }
+
+  .done-banner p {
+    font-weight: 700;
+    color: #ccc;
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  footer {
+    margin-top: 40px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: rgba(0,0,0,0.28);
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎨 KOMIKS S AI</h1>
+  <p>Vytvoř svůj příběh – s momentem náhody!</p>
+</header>
+
+<!-- PROGRESS -->
+<div class="card">
+  <div class="progress-row">
+    <span class="progress-label">📊 Průběh komiksu</span>
+    <span class="progress-fraction" id="progressFraction">0 / 5</span>
+  </div>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width:0%"></div>
+  </div>
+  <div class="progress-dots" id="progressDots"></div>
+</div>
+
+<!-- REVEAL CARD -->
+<div class="card" id="revealCard">
+  <h2>🎲 Získej nové téma</h2>
+
+  <div class="reveal-wrap" id="revealWrap">
+    <button class="btn-reveal" onclick="revealWord()">🔓 ODHALIT TÉMA</button>
+    <p class="hint">
+      Nejprve vytvoř panel komiksu a ukaž ho učiteli.<br>
+      Pak klikni a získej téma pro další panel.
+    </p>
+  </div>
+
+  <div class="word-display" id="wordDisplay">
+    <div class="word-label">TVOJE NOVÉ TÉMA JE:</div>
+    <div class="word-big" id="wordBig">–</div>
+    <div class="word-instruction">
+      Toto téma musíš <strong>zapracovat do svého promptu</strong> pro další panel komiksu.<br>
+      Příběh je tvůj – ale toto musí být součástí!
+    </div>
+    <button class="btn-confirm" onclick="confirmWord()">✅ Rozumím, jdu tvořit</button>
+  </div>
+</div>
+
+<!-- DONE -->
+<div class="done-banner" id="doneBanner">
+  <h2>🏁 HOTOVO!</h2>
+  <p>Gratulujeme! Použil/a jsi všech 5 náhodných témat.<br>Tvůj komiks je dokončen.</p>
+</div>
+
+<!-- HISTORY -->
+<div class="card" id="historyCard" style="display:none;">
+  <h2>📜 Použitá témata</h2>
+  <ul class="history-list" id="historyList"></ul>
+</div>
+
+<footer>
+  Aplikace pro výuku informatiky · Komiks s AI<br>
+  <span onclick="resetApp()" style="cursor:pointer; color:rgba(0,0,0,0.25); font-size:0.72rem; margin-top:8px; display:inline-block; text-decoration:underline;">↺ resetovat aplikaci</span>
+</footer>
+
+<script>
+const MAX_ROUNDS = 5;
+
+const ALL_WORDS = [
+  "Evropa","počítač","had","škola","televize","cesta","moře","hora",
+  "kuchyně","mobil","hokej","fotbal","auto","motorka","kočka","pes",
+  "přátelství","řeka","láska","město","tiskárna","schody","kopec","déšť",
+  "bouřka","oběd","noc","den","strom","plot","rajče","jablko","mapa",
+  "učitel","kuchař","zedník","vědec","doktor","rádio","postel","hrad",
+  "zámek","vesnice","pyžamo","deka","židle","květina","obraz"
+];
+
+const KEY = "komiks_v3";
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+function saveState(s) {
+  localStorage.setItem(KEY, JSON.stringify(s));
+}
+
+function pickRandom(arr, n) {
+  const copy = [...arr];
+  const result = [];
+  for (let i = 0; i < n && copy.length > 0; i++) {
+    const idx = Math.floor(Math.random() * copy.length);
+    result.push(copy.splice(idx, 1)[0]);
+  }
+  return result;
+}
+
+// Init state
+let state = loadState();
+if (!state) {
+  state = {
+    pool: pickRandom(ALL_WORDS, MAX_ROUNDS),  // 5 předem vybraných slov
+    used: [],       // potvrzená slova
+    pending: null   // právě odhalené, čeká na potvrzení
+  };
+  saveState(state);
+}
+
+// --- Render ---
+function render() {
+  const done = state.used.length;
+  const hasPending = !!state.pending;
+  const finished = done >= MAX_ROUNDS && !hasPending;
+
+  // Progress bar
+  document.getElementById("progressFill").style.width = Math.round((done / MAX_ROUNDS) * 100) + "%";
+  document.getElementById("progressFraction").textContent = done + " / " + MAX_ROUNDS;
+
+  // Dots
+  const dotsEl = document.getElementById("progressDots");
+  dotsEl.innerHTML = "";
+  for (let i = 0; i < MAX_ROUNDS; i++) {
+    const d = document.createElement("div");
+    d.className = "dot";
+    if (i < done) {
+      d.classList.add("done");
+      d.textContent = "✓";
+    } else if (i === done && hasPending) {
+      d.classList.add("current");
+      d.textContent = i + 1;
+    } else {
+      d.classList.add("empty");
+      d.textContent = i + 1;
+    }
+    dotsEl.appendChild(d);
+  }
+
+  // Reveal card / done banner
+  document.getElementById("revealCard").style.display = finished ? "none" : "block";
+  document.getElementById("doneBanner").classList.toggle("show", finished);
+
+  if (!finished) {
+    if (hasPending) {
+      // Ukazuj odhalené slovo
+      document.getElementById("revealWrap").style.display = "none";
+      const wd = document.getElementById("wordDisplay");
+      wd.classList.add("show");
+      const wEl = document.getElementById("wordBig");
+      wEl.textContent = state.pending.toUpperCase();
+    } else {
+      // Ukazuj tlačítko
+      document.getElementById("revealWrap").style.display = "flex";
+      document.getElementById("wordDisplay").classList.remove("show");
+    }
+  }
+
+  // History
+  const histCard = document.getElementById("historyCard");
+  const histList = document.getElementById("historyList");
+  if (state.used.length === 0) {
+    histCard.style.display = "none";
+  } else {
+    histCard.style.display = "block";
+    histList.innerHTML = state.used.map((w, i) =>
+      `<li class="history-item">
+        <span class="num">${i + 1}.</span>
+        <span>📌</span>
+        <span class="wrd">${w.toUpperCase()}</span>
+      </li>`
+    ).join("");
+  }
+}
+
+function revealWord() {
+  if (state.pending || state.used.length >= MAX_ROUNDS) return;
+  const next = state.pool[state.used.length];
+  if (!next) return;
+  state.pending = next;
+  saveState(state);
+
+  // Restart animation
+  const wEl = document.getElementById("wordBig");
+  wEl.style.animation = "none";
+  void wEl.offsetWidth;
+  wEl.style.animation = "";
+
+  render();
+}
+
+function confirmWord() {
+  if (!state.pending) return;
+  state.used.push(state.pending);
+  state.pending = null;
+  saveState(state);
+  render();
+}
+
+render();
+
+function resetApp() {
+  if (!confirm('Opravdu chceš resetovat aplikaci? Celý postup bude smazán.')) return;
+  localStorage.removeItem(KEY);
+  location.reload();
+}
+</script>
+</body>
+</html>
